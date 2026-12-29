@@ -33,7 +33,6 @@ MCP server wrapping pfSense CLI tools (pfctl, pfSsh.php, FreeBSD utilities) for 
 - Uses various FreeBSD/pfSense commands: `pfctl`, `pfSsh.php`, `ifconfig`, `arp`, `netstat`
 - `pfSsh.php playback` is used for gateway status and service management
 - Only `restart_service` and `system_reboot` require `confirm: true`
-- This server complements (not replaces) the API-based `pfsense-mcp-server`
 - **DHCP backend is kea-dhcp4 — isc-dhcpd is deprecated and unused.** Any DHCP tool added here must read kea state, never isc-dhcpd state:
   - Active leases live at `/var/lib/kea/dhcp4.leases` (CSV memfile; path set in `/usr/local/etc/kea/kea-dhcp4.conf` under `lease-database.name`). Header row: `address,hwaddr,client_id,valid_lifetime,expire,subnet_id,fqdn_fwd,fqdn_rev,hostname,state,user_context,pool_id`. Filter to `state=0` and `expire > now` for the live set.
   - **Do not** read `/var/dhcpd/var/db/dhcpd.leases` or `/var/dhcpd/etc/dhcpd.conf` — those files are leftovers from the isc-dhcpd era and contain stale data.

@@ -203,7 +203,10 @@ The server supports two authentication methods:
 
 ```bash
 docker build -t mcp-server-portainer .
-docker run -e PORTAINER_HOST=portainer.local:9443 -e PORTAINER_API_KEY=key mcp-server-portainer
+# MCP_AUTH_TOKEN is required: the server refuses to listen beyond this machine without one
+export MCP_AUTH_TOKEN="$(openssl rand -hex 32)"
+docker run --rm -p 127.0.0.1:3010:3010 -e MCP_AUTH_TOKEN \
+  -e PORTAINER_HOST=portainer.local:9443 -e PORTAINER_API_KEY=key mcp-server-portainer
 ```
 
 ## Architecture

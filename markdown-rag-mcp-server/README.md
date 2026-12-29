@@ -81,3 +81,11 @@ See `.env.example` for a filled-in template.
 
 ## Author
 Geoff Myers
+
+## Biography graph filters
+
+`semantic_search` and `hybrid_search` also take `people`, `places`, `orgs`, `themes`, `years`, `date_from`,
+`date_to`, `source_types`, `source_classes` and `books` for the `family/` points, which carry the source graph's facts as
+payload (see `scripts/markdown-rag/README.md`, *Graph filters*). Names resolve through `alias-map.json`
+(`BIOGRAPHY_GRAPH_ALIAS_MAP`, else next to `BIOGRAPHY_GRAPH_DB`, else the data repo's `family/dist/source-graph/`).
+With none of them the query is unchanged. Implementation: `src/lib/graph-filter.ts`.

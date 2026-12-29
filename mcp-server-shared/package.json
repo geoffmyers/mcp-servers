@@ -16,7 +16,8 @@
   "scripts": {
     "build": "tsc",
     "prepare": "npm run build",
-    "watch": "tsc --watch"
+    "watch": "tsc --watch",
+    "test": "node --test test/*.test.js"
   },
   "peerDependencies": {
     "@modelcontextprotocol/sdk": "^1.25.2",

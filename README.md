@@ -208,6 +208,18 @@ PORT=8080 node find-mcp-server/dist/index.js streamableHttp
 
 Any other argument prints the usage.
 
+These servers run commands, so HTTP is private by default: the server listens
+on this machine only (`127.0.0.1`) and refuses requests from web pages.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `MCP_HOST` | `127.0.0.1` | Address to listen on. Any other address needs `MCP_AUTH_TOKEN`, or the server will not start |
+| `MCP_AUTH_TOKEN` | none | Every request must send `Authorization: Bearer <token>` |
+| `MCP_ALLOWED_ORIGINS` | none | Comma-separated web origins that may call the server from a browser |
+
+The token is sent as it is, so put a TLS proxy in front of a server that is
+reached over a network you do not trust.
+
 ### Running in a container
 
 Seven servers are published as images on the GitHub Container Registry, for
@@ -224,7 +236,9 @@ Seven servers are published as images on the GitHub Container Registry, for
 | Portainer | `ghcr.io/geoffmyers/mcp-server-portainer` | 3002 |
 
 ```bash
-docker run --rm -p 3010:3010 ghcr.io/geoffmyers/mcp-server-find
+export MCP_AUTH_TOKEN=$(openssl rand -hex 32)
+docker run --rm -p 127.0.0.1:3010:3010 -e MCP_AUTH_TOKEN \
+  ghcr.io/geoffmyers/mcp-server-find
 ```
 
 A command-line server works on the files it can see: mount them into the

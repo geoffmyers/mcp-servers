@@ -33,6 +33,9 @@ ARG SERVER
 ARG PACKAGES=""
 RUN if [ -n "$PACKAGES" ]; then apk add --no-cache $PACKAGES; fi
 ENV NODE_ENV=production
+# A container's own loopback is unreachable from outside, so listen on every address. The server
+# then refuses to start until MCP_AUTH_TOKEN is set.
+ENV MCP_HOST=0.0.0.0
 WORKDIR /app
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/node_modules ./node_modules

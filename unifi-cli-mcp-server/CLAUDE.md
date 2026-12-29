@@ -40,4 +40,3 @@ MCP server for UniFi Network management via MongoDB queries executed through `do
 - Requires the UniFi controller running as a Docker container named `unifi`
 - MongoDB queries are passed via `--eval` flag to `mongosh` inside the container (MongoDB 8 dropped `mongo`/`mongosh` from the server package; a standalone `mongosh` binary is placed in the data volume at `/usr/lib/unifi/data/mongosh`)
 - No API credentials needed; uses Docker exec on the host
-- This server complements (not replaces) the API-based `unifi-mcp-server`

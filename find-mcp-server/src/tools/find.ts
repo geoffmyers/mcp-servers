@@ -1,7 +1,15 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { execute, formatErrorForMcp } from "@geoffmyers/mcp-server-shared";
+import { execute, formatErrorForMcp, McpToolError, operand } from "@geoffmyers/mcp-server-shared";
 import { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+
+/** find also reads "(", ")", "!" and "," at the start of an argument as part of its expression. */
+export function startPath(path: string): string {
+  if (/^[(),!]/.test(path)) {
+    throw new McpToolError('path must not start with "(", ")", "!" or ","', `write it as "./${path}"`);
+  }
+  return operand(path, "path");
+}
 
 export function registerFindTools(server: McpServer): void {
   server.tool(
@@ -20,7 +28,7 @@ export function registerFindTools(server: McpServer): void {
     },
     async (args): Promise<CallToolResult> => {
       try {
-        const findArgs: string[] = [args.path];
+        const findArgs: string[] = [startPath(args.path)];
         if (args.maxdepth !== undefined) findArgs.push("-maxdepth", String(args.maxdepth));
         if (args.mindepth !== undefined) findArgs.push("-mindepth", String(args.mindepth));
         if (args.type) findArgs.push("-type", args.type);
@@ -55,7 +63,7 @@ export function registerFindTools(server: McpServer): void {
     async (args): Promise<CallToolResult> => {
       try {
         // Build find args to list files, then grep through them
-        const findArgs: string[] = [args.path];
+        const findArgs: string[] = [startPath(args.path)];
         if (args.maxdepth !== undefined) findArgs.push("-maxdepth", String(args.maxdepth));
         if (args.type) findArgs.push("-type", args.type);
         if (args.name) findArgs.push("-name", args.name);
@@ -66,15 +74,11 @@ export function registerFindTools(server: McpServer): void {
           return { content: [{ type: "text", text: "No files found matching criteria." }] };
         }
 
-        // Use xargs + grep to search within found files
-        const grepArgs = ["-0", "-l", "grep", "-l", args.pattern];
-        const grepResult = await execute("xargs", grepArgs, { timeout: 60_000 });
-
-        // Feed find output to xargs via a temp approach - actually, just use grep -rl directly
-        const grepDirectArgs = ["-rl", args.pattern, args.path];
+        const grepDirectArgs = ["-rl"];
         if (args.name) {
-          grepDirectArgs.push("--include", args.name);
+          grepDirectArgs.push(`--include=${args.name}`);
         }
+        grepDirectArgs.push("-e", args.pattern, "--", args.path);
         const result = await execute("grep", grepDirectArgs, { timeout: 60_000 });
 
         const lines = result.stdout.trim().split("\n").filter(Boolean);
@@ -97,7 +101,7 @@ export function registerFindTools(server: McpServer): void {
     },
     async (args): Promise<CallToolResult> => {
       try {
-        const findArgs: string[] = [args.path];
+        const findArgs: string[] = [startPath(args.path)];
         if (args.maxdepth !== undefined) findArgs.push("-maxdepth", String(args.maxdepth));
         findArgs.push("-type", "f", "-size", args.minsize, "-printf", "%s %p\\n");
 

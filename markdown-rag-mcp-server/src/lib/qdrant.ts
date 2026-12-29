@@ -40,8 +40,12 @@ async function qdrant<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function buildPathFilter(pathPrefix?: string, tags?: string[]): QdrantFilter | undefined {
-  const must: Array<Record<string, unknown>> = [];
+export function buildPathFilter(
+  pathPrefix?: string,
+  tags?: string[],
+  extraMust?: Array<Record<string, unknown>>,
+): QdrantFilter | undefined {
+  const must: Array<Record<string, unknown>> = [...(extraMust ?? [])];
   if (pathPrefix) {
     // A CHEAP PRE-FILTER ONLY -- narrow it again with matchesPath().
     //

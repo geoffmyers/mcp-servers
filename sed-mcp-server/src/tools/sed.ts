@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { execute, formatErrorForMcp } from "@geoffmyers/mcp-server-shared";
+import { execute, formatErrorForMcp, McpToolError } from "@geoffmyers/mcp-server-shared";
 import { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
@@ -113,6 +113,28 @@ export function buildInPlaceArgs(suffix: string, gnu: boolean): string[] {
   return [`-i${suffix}`];
 }
 
+const SED_ADDRESS = String.raw`(?:\d+|\$|/(?:[^/\\\n]|\\[^\n])*/I?)`;
+const PRINT_ONLY = new RegExp(String.raw`^(?:${SED_ADDRESS}(?:,${SED_ADDRESS})?)?\s*!?\s*p$`);
+
+/**
+ * The arguments that keep a sed script from doing anything but edit text.
+ *
+ * A sed script is a program: `e` runs a shell command, and `w` and `r` write
+ * and read other files. GNU sed refuses all three under `--sandbox`. BSD/macOS
+ * sed has no such option (nor `e`), so there the script is checked instead:
+ * printing by address, or a single substitution with harmless flags.
+ * Throws when a script cannot be shown to be safe.
+ */
+export function sandboxArgs(script: string, gnu: boolean): string[] {
+  if (gnu) return ["--sandbox"];
+  const substitution = script.includes("\n") ? null : parseSedSubstitution(script);
+  if (PRINT_ONLY.test(script) || (substitution && /^[gIip0-9]*$/.test(substitution.flags))) return [];
+  throw new McpToolError(
+    "this sed has no --sandbox option, so only printing by address (5,10p or /text/p) " +
+      "and a single s/old/new/ substitution are accepted"
+  );
+}
+
 export function registerSedTools(server: McpServer): void {
   server.tool(
     "sed_preview",
@@ -135,9 +157,9 @@ export function registerSedTools(server: McpServer): void {
           return { isError: true, content: [{ type: "text", text: appended.error }] };
         }
 
-        const sedArgs: string[] = [];
+        const sedArgs = sandboxArgs(appended.pattern, await isGnuSed());
         if (args.extended_regex) sedArgs.push("-E");
-        sedArgs.push(appended.pattern, args.file);
+        sedArgs.push("--", appended.pattern, args.file);
 
         const result = await execute("sed", sedArgs);
 
@@ -182,9 +204,9 @@ export function registerSedTools(server: McpServer): void {
         const gnu = await isGnuSed();
         const inPlaceArgs = buildInPlaceArgs(args.backup_suffix, gnu);
 
-        const sedArgs: string[] = [];
+        const sedArgs = sandboxArgs(appended.pattern, gnu);
         if (args.extended_regex) sedArgs.push("-E");
-        sedArgs.push(...inPlaceArgs, appended.pattern, args.file);
+        sedArgs.push(...inPlaceArgs, "--", appended.pattern, args.file);
 
         const result = await execute("sed", sedArgs);
 
@@ -213,7 +235,8 @@ export function registerSedTools(server: McpServer): void {
     },
     async (args): Promise<CallToolResult> => {
       try {
-        const sedArgs: string[] = ["-n", args.expression, args.file];
+        const sedArgs = sandboxArgs(args.expression, await isGnuSed());
+        sedArgs.push("-n", "--", args.expression, args.file);
 
         const result = await execute("sed", sedArgs);
 

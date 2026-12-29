@@ -4,6 +4,7 @@ import { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { embed } from "../lib/embed.js";
 import { rerankHits } from "../lib/rerank.js";
+import { buildGraphConditions, hasGraphArgs } from "../lib/graph-filter.js";
 import {
   buildPathFilter,
   getPointById,
@@ -25,6 +26,25 @@ function formatHit(hit: SearchHit, includeBody: boolean): string {
   return `${header}\n${p.text.trim()}`;
 }
 
+/** Optional biography-graph filters (family/ points only); see lib/graph-filter.ts. Nothing passed = unchanged behaviour. */
+const graphShape = {
+  people: z.array(z.string()).optional().describe("Only passages whose document the source graph says mentions ALL these people. Names resolve through the graph's alias roster ('Mamie' = 'Betty'); a bare ambiguous name ('Kelly') matches any declared candidate. family/ documents only."),
+  places: z.array(z.string()).optional().describe("Only documents the graph says mention ALL these places (roster aliases resolve, e.g. 'Yakima')"),
+  orgs: z.array(z.string()).optional().describe("Only documents the graph says mention ALL these organizations (e.g. 'SPCO' = Saint Paul Chamber Orchestra)"),
+  themes: z.array(z.string()).optional().describe("Only documents tagged with ALL these theme keys from the graph's declared theme list"),
+  years: z.array(z.number().int()).optional().describe("Only documents dated in ANY of these years (own date, or a date string in the text)"),
+  date_from: z.union([z.string(), z.number()]).optional().describe("Earliest year (or ISO date; its year is used) a document may be dated in"),
+  date_to: z.union([z.string(), z.number()]).optional().describe("Latest year (or ISO date) a document may be dated in"),
+  source_types: z.array(z.string()).optional().describe("Registry source type(s), e.g. census, newspaper-article, yearbook, letter, interview"),
+  source_classes: z.array(z.string()).optional().describe("Registry source class(es), e.g. primary, secondary"),
+  books: z.array(z.string()).optional().describe("Only sources that one of these biographies cites (slug, e.g. the-story-of-betty), or passages of that book itself"),
+};
+
+function graphFilter(args: Record<string, unknown>) {
+  const g = args as import("../lib/graph-filter.js").GraphArgs;
+  return hasGraphArgs(g) ? buildGraphConditions(g) : { must: [], notes: [] as string[] };
+}
+
 export function registerSearchTools(server: McpServer): void {
   server.tool(
     "semantic_search",
@@ -35,12 +55,14 @@ export function registerSearchTools(server: McpServer): void {
       path_prefix: z.string().optional().describe("Restrict to paths containing this substring, matched exactly (e.g., 'infrastructure/bmw-mqtt-bridge')"),
       tags: z.array(z.string()).optional().describe("Restrict to chunks whose frontmatter tags include all of these"),
       include_body: z.boolean().optional().default(true).describe("Include chunk text in response (default true)"),
+      ...graphShape,
       rerank: z.boolean().optional().describe("Reorder candidates with the cross-encoder (default true when RERANK_URL is set). Set false for the raw vector/RRF order, or to shave ~1 s."),
     },
     async (args): Promise<CallToolResult> => {
       try {
         const vector = await embed(args.query);
-        const filter = buildPathFilter(args.path_prefix, args.tags);
+        const gf = graphFilter(args);
+        const filter = buildPathFilter(args.path_prefix, args.tags, gf.must);
         // Over-fetch, then apply the exact substring scope: the Qdrant filter
         // is a token match and lets sibling subtrees through.
         // Fetch a pool rather than a page: the reranker can only promote what it
@@ -50,13 +72,13 @@ export function registerSearchTools(server: McpServer): void {
         const raw = await searchVector(vector, args.path_prefix ? want * 5 : want, filter);
         const scoped = raw.filter((h) => matchesPath(h.payload.path, args.path_prefix));
         if (scoped.length === 0) {
-          return { content: [{ type: "text", text: "No matches found." }] };
+          return { content: [{ type: "text", text: `No matches found.${gf.notes.length ? "\n" + gf.notes.join("\n") : ""}` }] };
         }
         const ranked = args.rerank === false
           ? { hits: scoped.slice(0, args.limit), reranked: false, note: "ranking: vector (rerank=false)" }
           : await rerankHits(args.query, scoped, args.limit);
         const text = ranked.hits.map((h) => formatHit(h, args.include_body)).join("\n\n---\n\n");
-        return { content: [{ type: "text", text: `${text}\n\n---\n${ranked.note}` }] };
+        return { content: [{ type: "text", text: `${text}\n\n---\n${ranked.note}${gf.notes.length ? "\n" + gf.notes.join("\n") : ""}` }] };
       } catch (error) {
         return formatErrorForMcp(error);
       }
@@ -72,11 +94,13 @@ export function registerSearchTools(server: McpServer): void {
       path_prefix: z.string().optional().describe("Restrict to paths containing this substring, matched exactly"),
       tags: z.array(z.string()).optional().describe("Restrict to chunks whose frontmatter tags include all of these"),
       include_body: z.boolean().optional().default(true).describe("Include chunk text in response (default true)"),
+      ...graphShape,
       rerank: z.boolean().optional().describe("Reorder candidates with the cross-encoder (default true when RERANK_URL is set). Set false for the raw vector/RRF order, or to shave ~1 s."),
     },
     async (args): Promise<CallToolResult> => {
       try {
-        const filter = buildPathFilter(args.path_prefix, args.tags);
+        const gf = graphFilter(args);
+        const filter = buildPathFilter(args.path_prefix, args.tags, gf.must);
         const vector = await embed(args.query);
         const over = args.path_prefix ? 5 : 2;
         const pool = args.rerank === false ? args.limit : Math.max(args.limit, 24);
@@ -92,13 +116,13 @@ export function registerSearchTools(server: McpServer): void {
           args.rerank === false ? args.limit : Math.max(args.limit, 24),
         );
         if (merged.length === 0) {
-          return { content: [{ type: "text", text: "No matches found." }] };
+          return { content: [{ type: "text", text: `No matches found.${gf.notes.length ? "\n" + gf.notes.join("\n") : ""}` }] };
         }
         const ranked = args.rerank === false
           ? { hits: merged.slice(0, args.limit), reranked: false, note: "ranking: RRF (rerank=false)" }
           : await rerankHits(args.query, merged, args.limit);
         const text = ranked.hits.map((h) => formatHit(h, args.include_body)).join("\n\n---\n\n");
-        return { content: [{ type: "text", text: `${text}\n\n---\n${ranked.note}` }] };
+        return { content: [{ type: "text", text: `${text}\n\n---\n${ranked.note}${gf.notes.length ? "\n" + gf.notes.join("\n") : ""}` }] };
       } catch (error) {
         return formatErrorForMcp(error);
       }

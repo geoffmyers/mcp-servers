@@ -57,6 +57,16 @@ from the 1Password-templated `hosts.json.tpl` on first run; see `hosts.json.exam
 TypeScript conventions below (shared package, `runCli()`, HTTP ports) do not apply. See
 `remote-desktop-mcp-server/README.md`.
 
+### Biography source graph (Python)
+
+| Server | Description | Tools | Transport |
+|--------|-------------|-------|-----------|
+| biography-graph | Read-only queries over the family-history source graph (data repo `family/dist/source-graph/`): `describe`, `resolve_entity`, `find_sources`, `entity_timeline`, `neighbors`, `cooccurrence`, `path`, `text_search`, `media_coverage`, `media_for` | 10 | stdio only |
+
+Also outside the workspace: `biography-graph-mcp-server/server.py`, started by `run.sh`; it imports the data
+repo's `family/scripts/lib_source_graph_query.py`, the same code as `bio sources graph-query` and
+the family site's sources pages. It holds private family data: keep it stdio and local. See its README.
+
 ## Architecture
 
 This directory is an **npm workspace**. The top-level `package.json` declares all servers + the shared package as workspaces so `@modelcontextprotocol/sdk` and other devDeps hoist to a single install. Without workspaces, each server's local `node_modules/@modelcontextprotocol/sdk` resolves to a different version than the shared package's copy, and TypeScript fails on type collisions.

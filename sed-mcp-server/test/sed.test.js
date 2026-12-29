@@ -22,6 +22,8 @@ import {
   parseSedSubstitution,
   buildInPlaceArgs,
   isGnuSed,
+  registerSedTools,
+  sandboxArgs,
 } from "../dist/tools/sed.js";
 
 function makeTempFile(content) {
@@ -169,5 +171,32 @@ test("integration: case_insensitive flag actually matches different case (regres
     assert.equal(readFileSync(file, "utf8"), "new text\n");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("sed scripts cannot run commands or touch other files", async () => {
+  const { dir, file } = makeTempFile("line\n");
+  const tools = {};
+  registerSedTools({ tool: (name, _description, _schema, handler) => { tools[name] = handler; } });
+  const marker = join(dir, "marker");
+  try {
+    for (const script of [`1e touch ${marker}`, `w ${marker}`, `s/line/x/w ${marker}`, `s/.*/touch ${marker.replaceAll("/", "\\/")}/e`]) {
+      const extract = await tools.sed_extract({ expression: script, file });
+      const preview = await tools.sed_preview({ pattern: script, file });
+      const replace = await tools.sed_replace({ pattern: script, file, confirm: true, backup_suffix: "" });
+      for (const result of [extract, preview, replace]) assert.equal(result.isError, true, script);
+    }
+    assert.equal(existsSync(marker), false);
+    assert.equal(readFileSync(file, "utf8"), "line\n");
+    assert.equal((await tools.sed_extract({ expression: "/line/p", file })).content[0].text, "line\n");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("without --sandbox, only printing and a plain substitution are accepted", () => {
+  for (const ok of ["5,10p", "$p", "/a\\/b/p", "/a/,/b/!p", "s/a/b/", "s|a|b|gI"]) assert.deepEqual(sandboxArgs(ok, false), []);
+  for (const bad of ["1e id", "w out", "s/a/b/w out", "s/a/b/e", "5p;w out", "r /etc/passwd", "s/a/b/\nw out", "p\nw out"]) {
+    assert.throws(() => sandboxArgs(bad, false), undefined, bad);
   }
 });

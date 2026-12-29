@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { execute, formatErrorForMcp } from "@geoffmyers/mcp-server-shared";
+import { execute, formatErrorForMcp, operand } from "@geoffmyers/mcp-server-shared";
 import { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
@@ -13,7 +13,7 @@ export function registerNmapTools(server: McpServer): void {
     },
     async (args): Promise<CallToolResult> => {
       try {
-        const nmapArgs: string[] = ["-sn", args.target];
+        const nmapArgs: string[] = ["-sn", operand(args.target, "target")];
         const result = await execute("nmap", nmapArgs, { timeout: args.timeout });
 
         const output = [result.stdout, result.stderr].filter(Boolean).join("\n");
@@ -51,7 +51,7 @@ export function registerNmapTools(server: McpServer): void {
           nmapArgs.push("-p", args.ports);
         }
 
-        nmapArgs.push(args.target);
+        nmapArgs.push(operand(args.target, "target"));
 
         const result = await execute("nmap", nmapArgs, { timeout: args.timeout });
 
@@ -72,7 +72,7 @@ export function registerNmapTools(server: McpServer): void {
     },
     async (args): Promise<CallToolResult> => {
       try {
-        const nmapArgs: string[] = ["-O", args.target];
+        const nmapArgs: string[] = ["-O", operand(args.target, "target")];
         const result = await execute("nmap", nmapArgs, { timeout: args.timeout });
 
         const output = [result.stdout, result.stderr].filter(Boolean).join("\n");
@@ -92,7 +92,7 @@ export function registerNmapTools(server: McpServer): void {
     },
     async (args): Promise<CallToolResult> => {
       try {
-        const nmapArgs: string[] = ["-F", args.target];
+        const nmapArgs: string[] = ["-F", operand(args.target, "target")];
         const result = await execute("nmap", nmapArgs, { timeout: args.timeout });
 
         const output = [result.stdout, result.stderr].filter(Boolean).join("\n");

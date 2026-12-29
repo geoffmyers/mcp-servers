@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { execute, formatErrorForMcp } from "@geoffmyers/mcp-server-shared";
+import { execute, formatErrorForMcp, operand } from "@geoffmyers/mcp-server-shared";
 import { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
@@ -14,7 +14,7 @@ const rsyncArgsSchema = {
   verbose: z.boolean().optional().default(true).describe("Increase verbosity (-v)"),
 };
 
-function buildRsyncArgs(args: {
+export function buildRsyncArgs(args: {
   source: string;
   destination: string;
   archive: boolean;
@@ -43,7 +43,7 @@ function buildRsyncArgs(args: {
     }
   }
 
-  rsyncArgs.push(args.source, args.destination);
+  rsyncArgs.push("--", operand(args.source, "source"), operand(args.destination, "destination"));
 
   return rsyncArgs;
 }
