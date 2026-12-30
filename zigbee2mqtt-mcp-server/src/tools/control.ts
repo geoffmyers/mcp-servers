@@ -12,7 +12,7 @@ export function registerControlTools(server: McpServer): void {
     "Set the state of a Zigbee device (e.g. turn on/off, set brightness, color temperature)",
     {
       device: z.string().describe("Device friendly name"),
-      state: z.record(z.unknown()).describe("State object to set (e.g. {\"state\": \"ON\", \"brightness\": 254})"),
+      state: z.record(z.string(), z.unknown()).describe("State object to set (e.g. {\"state\": \"ON\", \"brightness\": 254})"),
     },
     async (args): Promise<CallToolResult> => {
       try {

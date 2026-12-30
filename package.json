@@ -16,15 +16,5 @@
     "watch": "npm run watch --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "clean": "rm -rf */node_modules */dist node_modules"
-  },
-  "overrides": {
-    "hono": "4.13.8",
-    "fast-uri": "3.1.8",
-    "ip-address": "10.7.2",
-    "ws": "8.21.3",
-    "@hono/node-server": "1.19.17",
-    "body-parser": "2.3.0",
-    "qs": "6.16.0",
-    "brace-expansion": "1.1.21"
   }
 }

@@ -22,9 +22,9 @@
   },
   "dependencies": {
     "@geoffmyers/mcp-server-shared": "file:../mcp-server-shared",
-    "@modelcontextprotocol/sdk": "^1.25.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "mqtt": "^5.15.0",
-    "zod": "^3.25.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
